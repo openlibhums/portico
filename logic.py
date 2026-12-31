@@ -5,11 +5,16 @@ import codecs
 
 from django.shortcuts import get_object_or_404
 from django.conf import settings
+from django.core.management.base import CommandError
 from django.template.loader import render_to_string
 
 from core import files, models as core_models
 from journal import models
 from submission import models as submission_models
+
+
+class EmptyIssue(CommandError):
+    """An issue has no articles to deposit yet."""
 
 
 def file_path(article_id, uuid_filename):
@@ -168,16 +173,21 @@ def prepare_export_for_issue(request, file=False):
     Prepares an export for an issue
     :param request: HttpRequest object
     :param file: Boolean, returns a file path rather than a HttpRequest
-    :return: Streaming zip file
+    :return: Streaming zip file or a pair of file names
+    :raises EmptyIssue: If a deposit has no articles
     """
     issue_id = request.POST.get('export-issue', None)
     issue = get_object_or_404(models.Issue, pk=issue_id, journal=request.journal)
+
+    articles = issue.articles.all()
+    if file and not articles:
+        raise EmptyIssue(f'Issue {issue.pk} has no articles yet.')
 
     temp_folder, folder_string = prepare_temp_folder(request, issue=issue)
 
     print('Processing {issue}'.format(issue=issue))
 
-    for article in issue.articles.all():
+    for article in articles:
         prepare_article(request, article, temp_folder)
 
     zip_portico_folder(temp_folder)

@@ -23,7 +23,11 @@ def index(request):
 
         if 'send-to-portico' in request.POST:
             export_id = request.POST.get('send-to-portico')
-            call_command('send_to_portico', export_id)
+            try:
+                call_command('send_to_portico', export_id)
+            except logic.EmptyIssue as error:
+                messages.warning(request, str(error))
+                return redirect(reverse('portico_index'))
 
         messages.add_message(
             request,
